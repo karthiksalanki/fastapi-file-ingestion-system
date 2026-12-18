@@ -1,0 +1,4 @@
+[
+  {"name": "StreamBox", "description": "Moves files between storage systems."},
+  {"name": "PageLens", "description": "Extracts text from rendered web pages."}
+]
