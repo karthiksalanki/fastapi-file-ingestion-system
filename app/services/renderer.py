@@ -8,6 +8,8 @@ ever contacted.
 import asyncio
 import contextlib
 import mimetypes
+import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from urllib.parse import quote, unquote, urlsplit
 
@@ -62,6 +64,18 @@ async () => {
     }
   }
 }
+"""
+
+# Resolves once the DOM has not changed for 300 ms (hard cap: 3 s).
+_DOM_QUIET_JS = """
+() => new Promise(resolve => {
+  let timer;
+  const finish = () => { observer.disconnect(); resolve(); };
+  const observer = new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(finish, 300); });
+  observer.observe(document, {subtree: true, childList: true, attributes: true, characterData: true});
+  timer = setTimeout(finish, 300);
+  setTimeout(finish, 3000);
+})
 """
 
 # Controls that reveal content. Links and form controls are never clicked.
@@ -128,11 +142,20 @@ class Renderer:
         requested: set[str] = set()
         alerts: list[str] = []
         loaded = False
+        pending = 0  # requests currently being answered by us
         try:
             page = await context.new_page()
             page.set_default_timeout(self._timeout_ms)
 
             async def serve(route: Route) -> None:
+                nonlocal pending
+                pending += 1
+                try:
+                    await answer(route)
+                finally:
+                    pending -= 1
+
+            async def answer(route: Route) -> None:
                 request = route.request
                 url = urlsplit(request.url)
                 if f"{url.scheme}://{url.netloc}" != ORIGIN:
@@ -162,11 +185,14 @@ class Renderer:
 
             await page.goto(f"{ORIGIN}/{quote(page_key)}", wait_until="load")
             loaded = True
-            await self._settle(page)
-            await page.evaluate(_SCROLL_JS)
-            await self._settle(page)
+            def busy() -> bool:
+                return pending > 0
 
-            lines: list[str] = await page.evaluate(_EXTRACT_JS)
+            await self._settle(page, busy)
+            await page.evaluate(_SCROLL_JS)
+            await self._settle(page, busy)
+
+            lines = await self._stable_lines(page, busy)
             seen = set(lines)
             title = await page.title()
 
@@ -177,7 +203,7 @@ class Renderer:
                     "i => document.querySelector(`[data-render-trigger=\"${i}\"]`)?.click()",
                     index,
                 )
-                await self._settle(page)
+                await self._settle(page, busy)
                 for line in await page.evaluate(_EXTRACT_JS):
                     if line not in seen:
                         seen.add(line)
@@ -189,8 +215,23 @@ class Renderer:
         finally:
             await context.close()
 
-    async def _settle(self, page: Page) -> None:
-        """Wait for scripts and requests; a page that polls forever is still extracted."""
-        await page.wait_for_timeout(150)
-        with contextlib.suppress(PlaywrightError):
-            await page.wait_for_load_state("networkidle", timeout=3_000)
+    async def _settle(self, page: Page, busy: Callable[[], bool]) -> None:
+        """Wait until no request is in flight and the DOM has stopped changing."""
+        for _ in range(4):
+            deadline = time.monotonic() + 5
+            while busy() and time.monotonic() < deadline:
+                await page.wait_for_timeout(50)
+            await page.evaluate(_DOM_QUIET_JS)
+            if not busy():
+                return
+
+    async def _stable_lines(self, page: Page, busy: Callable[[], bool]) -> list[str]:
+        """Read the text until two consecutive reads match."""
+        previous: list[str] = await page.evaluate(_EXTRACT_JS)
+        for _ in range(5):
+            await self._settle(page, busy)
+            current: list[str] = await page.evaluate(_EXTRACT_JS)
+            if current == previous:
+                return current
+            previous = current
+        return previous

@@ -43,3 +43,22 @@ async def test_missing_page_raises(tmp_path):
     renderer = Renderer()
     with pytest.raises(RenderError):
         await renderer.render(Mirror(tmp_path), "nope.html")
+
+
+async def test_waits_for_content_inserted_after_fetch(tmp_path):
+    mirror = Mirror(tmp_path)
+    mirror.write("data.json", b'["late item"]')
+    mirror.write(
+        "p.html",
+        b"<title>T</title><ul id='l'></ul><script>"
+        b"fetch('data.json').then(r => r.json()).then(items =>"
+        b" setTimeout(() => items.forEach(i => { const li = document.createElement('li');"
+        b" li.textContent = i; document.getElementById('l').appendChild(li); }), 150));"
+        b"</script>",
+    )
+    renderer = Renderer()
+    try:
+        result = await renderer.render(mirror, "p.html")
+    finally:
+        await renderer.close()
+    assert "late item" in result.content
