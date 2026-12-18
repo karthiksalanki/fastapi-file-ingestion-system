@@ -1,0 +1,9 @@
+fastapi==0.141.1
+uvicorn==0.53.0
+pydantic==2.13.5
+pydantic-settings>=2.6,<3
+SQLAlchemy[asyncio]==2.0.54
+aiosqlite==0.22.1
+alembic>=1.14,<2
+aioboto3==15.5.0
+playwright==1.63.0

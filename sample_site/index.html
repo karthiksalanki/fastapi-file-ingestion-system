@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Home - Northwind Labs</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header><nav><a href="index.html">Home</a> <a href="about.html">About</a> <a href="products.html">Products</a> <a href="services.html">Services</a> <a href="contact.html">Contact</a></nav></header>
+  <main>
+    <img src="images/logo.svg" alt="Northwind Labs logo" width="64">
+    <h1>Reliable software for growing teams</h1>
+    <p id="greeting">Loading...</p>
+    <button type="button" id="open-modal">How we work</button>
+    <div id="modal" class="modal" role="dialog" aria-modal="true">
+      <div class="modal-body">
+        <h2>Our engineering process</h2>
+        <p>Every change is reviewed, tested and released in small steps.</p>
+        <button type="button" id="close-modal">Close</button>
+      </div>
+    </div>
+    <h2>Delivery log</h2>
+    <div id="log" class="scroll-box"><p>Week 1: discovery workshop completed.</p></div>
+    <div class="spacer"></div>
+    <p>You reached the end of the home page.</p>
+    <script src="js/app.js"></script>
+  </main>
+  <footer>Northwind Labs sample site</footer>
+</body>
+</html>

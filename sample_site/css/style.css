@@ -1,0 +1,8 @@
+@font-face { font-family: "Site Sans"; src: url("../fonts/site.ttf") format("truetype"); }
+body { margin: 0 auto; max-width: 720px; padding: 1rem; font-family: "Site Sans", sans-serif; }
+nav { display: flex; gap: 1rem; }
+.modal { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, .6); }
+.modal.open { display: block; }
+.modal-body { background: #fff; margin: 10vh auto; padding: 1.5rem; max-width: 420px; }
+.scroll-box { height: 100px; overflow-y: auto; border: 1px solid #999; padding: .5rem; }
+.spacer { height: 1200px; }

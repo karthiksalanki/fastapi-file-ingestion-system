@@ -1,0 +1,39 @@
+x-app: &app
+  build: .
+  environment:
+    S3_ENDPOINT_URL: http://s3:5000
+    S3_BUCKET: website-bucket
+    AWS_REGION: us-east-1
+    AWS_ACCESS_KEY_ID: test
+    AWS_SECRET_ACCESS_KEY: test
+
+services:
+  s3:
+    image: motoserver/moto:5.1.22
+    ports:
+      - "127.0.0.1:5000:5000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/moto-api/')"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  seed:
+    <<: *app
+    command: ["python", "-m", "scripts.seed_s3"]
+    depends_on:
+      s3:
+        condition: service_healthy
+
+  api:
+    <<: *app
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - app_data:/app/data
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+
+volumes:
+  app_data:
